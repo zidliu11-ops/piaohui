@@ -3,8 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>票汇 Pro — 纯本地电子发票批量汇总 Excel &amp; A4 双拼打印工作台</title>
-  <meta name="description" content="100% 浏览器纯本地运行，发票绝不上传服务器。拖入多张电子发票 PDF，自动识别金额税额、自动查重、一键导出财务三表 Excel 与 A4 双拼打印 PDF。" />
+  <title>票汇 Pro — 2026年底报销神器 · 纯本地数电票OFD转PDF、电子发票合并打印A4、批量重命名与自动查重</title>
+  <meta name="description" content="2026年底报销纯本地免费工具，免登录无水印零上传！支持数电票OFD/XML转PDF、电子发票合并打印A4双拼四拼、发票批量规范重命名打包ZIP、自动查重防重复报销、秒出财务三表Excel。" />
+  <meta name="keywords" content="2026年底报销,数电票OFD转PDF,电子发票合并打印A4,发票批量重命名,自动查重,纯本地免登录无水印,电子发票汇总Excel,报销贴票工具,票汇Pro" />
+  <link rel="canonical" href="https://zidliu11-ops.github.io/piaohui/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="票汇 Pro" />
+  <meta property="og:title" content="票汇 Pro — 2026年底报销神器 · 数电票OFD转PDF、电子发票合并打印A4与批量重命名" />
+  <meta property="og:description" content="100% 浏览器纯本地运行，免登录无水印、零上传！拖入 PDF/OFD/XML/图片收据，一键自动查重、导出财务三表 Excel、A4 双拼/四拼裁剪打印 PDF 与批量规范重命名打包 ZIP。" />
+  <meta property="og:url" content="https://zidliu11-ops.github.io/piaohui/" />
+  <meta property="og:image" content="https://zidliu11-ops.github.io/piaohui/wechat-tip-qr.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="票汇 Pro — 纯本地数电票OFD转PDF、A4合并打印与批量重命名" />
+  <meta name="twitter:description" content="2026年底报销免登录无水印神器：自动查重、财务三表Excel、A4双拼/四拼打印、一键规范重命名打包ZIP。" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "票汇 Pro",
+      "alternateName": "Piaohui Pro 纯本地电子发票报销工作台",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web, Windows, macOS, Linux",
+      "softwareVersion": "1.4",
+      "inLanguage": "zh-CN",
+      "url": "https://zidliu11-ops.github.io/piaohui/",
+      "description": "2026年底报销纯本地电子发票批量汇总工作台，免登录无水印零上传。支持数电票OFD/XML转PDF、电子发票合并打印A4双拼四拼、发票批量规范重命名打包ZIP、自动查重与财务三表Excel导出。",
+      "keywords": "2026年底报销,数电票OFD转PDF,电子发票合并打印A4,发票批量重命名,自动查重,纯本地免登录无水印",
+      "featureList": [
+        "100% 浏览器纯本地解析，零上传免登录无水印",
+        "支持数电票 PDF / OFD / XML 与图片收据 JPG / PNG",
+        "自动提取购买方与销售方税号、毫秒级发票号自动查重",
+        "一键导出财务三表 Excel（明细台账 + 分类汇总 + 查重核查）",
+        "一键电子发票合并打印 A4 双拼 / 四拼裁剪 PDF",
+        "一键按日期_销售方_金额_票号规范重命名打包 ZIP"
+      ],
+      "offers": [
+        { "@type": "Offer", "price": "0", "priceCurrency": "CNY", "name": "免费体验版" },
+        { "@type": "Offer", "price": "9.9", "priceCurrency": "CNY", "name": "票汇 Pro 永久买断版" }
+      ]
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M9 8h14v16l-2.5-1.8L18 24l-2-1.8L14 24l-2.5-1.8L9 24V8z' fill='%23fff'/%3E%3Cpath d='M12.5 13h7M12.5 16.5h5' stroke='%232563EB' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
@@ -44,8 +82,8 @@
     <main class="main-container">
       <!-- Hero + Dropzone Strip -->
       <section class="hero-grid">
-        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="上传电子发票 PDF/OFD/XML 文件">
-          <input id="fileInput" type="file" accept=".pdf,.ofd,.xml,application/pdf,text/xml,application/xml" multiple hidden />
+        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="上传电子发票 PDF/OFD/XML/JPG/PNG 文件">
+          <input id="fileInput" type="file" accept=".pdf,.ofd,.xml,.jpg,.jpeg,.png,application/pdf,text/xml,application/xml,image/jpeg,image/png" multiple hidden />
           <div class="dropzone-icon">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -54,13 +92,13 @@
             </svg>
           </div>
           <div class="dropzone-copy">
-            <h1 class="dropzone-title">拖入多张 PDF / OFD / XML 电子发票，秒出报销台账与 A4 双拼打印件</h1>
-            <p class="dropzone-desc">三格式全兼容：国家税务总局数电票（PDF/OFD/XML）、增值税电子发票、铁路电子客票、滴滴发票 · 100% 本地开源可审计</p>
+            <h1 class="dropzone-title">拖入多张 PDF / OFD / XML / 图片收据，秒出报销台账、A4 拼版与规范重命名 ZIP</h1>
+            <p class="dropzone-desc">全格式兼容：数电票（PDF/OFD/XML 含税号识别）、增值税电子发票、铁路客票、滴滴发票、收据截图（JPG/PNG）· 免登录无水印纯本地</p>
           </div>
           <div class="dropzone-actions">
             <button id="btnSelectFiles" type="button" class="btn btn-primary">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-              <span>选择发票 PDF / OFD / XML（可多选）</span>
+              <span>选择 PDF / OFD / XML / 图片收据（可多选）</span>
             </button>
             <button id="btnLoadDemo" type="button" class="btn btn-secondary">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -104,7 +142,7 @@
             </li>
           </ul>
           <div class="spec-quota">
-            <span id="quotaHint">当前免费体验额度：单批最多 5 张真实发票（样例不限）</span>
+            <span id="quotaHint">当前免费体验额度：单批最多 3 张真实发票（样例不限）</span>
             <button id="btnOpenProCard" type="button" class="link-btn">升级 ¥9.9 永久无限 →</button>
           </div>
         </aside>
@@ -117,6 +155,15 @@
           <span id="duplicateBannerText">检测到 1 张重复发票，导出报销单与打印件时默认已为您自动拦截。</span>
         </div>
         <button id="btnRemoveDuplicates" type="button" class="btn btn-danger-outline btn-xs">一键移除重复发票</button>
+      </div>
+
+      <!-- Concierge OCR Upsell Banner (shown when any scanned/review invoice exists) -->
+      <div id="conciergeBanner" class="concierge-banner hidden" role="note">
+        <div class="concierge-left">
+          <span class="concierge-badge">人工代整理</span>
+          <span id="conciergeBannerText">检测到待核对/纯扫描图发票？纯扫描图发票 / 50+ 张杂乱发票代整理：发至 <code>zid.liu11@gmail.com</code>，<strong>¥19.9 起 30 分钟代出标准 Excel + A4 打印件（先验表再付款）</strong>。</span>
+        </div>
+        <button id="btnCopyConciergeEmail" type="button" class="btn btn-secondary btn-xs">复制邮箱发票</button>
       </div>
 
       <!-- KPI Summary Strip -->
@@ -186,7 +233,7 @@
           <div id="printControls" class="toolbar-right hidden">
             <div class="segmented">
               <button id="btnLayout2Up" type="button" class="seg-btn active">A4 双拼（2张/页）</button>
-              <button id="btnLayout4Up" type="button" class="seg-btn">A4 四拼（4张/页）</button>
+              <button id="btnLayout4Up" type="button" class="seg-btn">A4 四拼（4张/页）<span id="layout4ProTag" class="pro-chip">Pro</span></button>
             </div>
             <label class="checkbox-inline">
               <input id="chkCutLine" type="checkbox" checked />
@@ -263,6 +310,11 @@
             <button id="btnClearAll" type="button" class="btn btn-ghost btn-sm">清空全部</button>
           </div>
           <div class="action-bar-right">
+            <button id="btnExportZip" type="button" class="btn btn-indigo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+              <span id="btnExportZipLabel">一键规范重命名打包 (.zip)</span>
+              <span id="zipProTag" class="pro-chip pro-chip-light">Pro</span>
+            </button>
             <button id="btnExportExcel" type="button" class="btn btn-emerald">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M10 9H8"/></svg>
               <span>导出财务三表 Excel (.xlsx)</span>
@@ -306,8 +358,8 @@
     </main>
 
     <footer class="footer">
-      <span>票汇 Pro · 100% 本地纯浏览器运行 · 财务数据不出本机</span>
-      <span>支持数电普票 / 数电专票（PDF · OFD · XML）/ 增值税电子发票 / 铁路客票</span>
+      <span>票汇 Pro v1.4 · 100% 本地纯浏览器运行 · 免登录无水印 · 财务数据不出本机</span>
+      <span>支持数电票（PDF · OFD · XML 含税号识别）/ 增值税电子票 / 铁路客票 / 图片收据（JPG · PNG）</span>
     </footer>
 
     <!-- Pro Unlock & Support Modal -->
@@ -316,7 +368,7 @@
         <div class="modal-header">
           <div>
             <h2 id="proModalTitle">解锁 票汇 Pro 永久版</h2>
-            <p class="modal-sub">一次买断 ¥9.9，无月费无订阅，本地永久生效</p>
+            <p class="modal-sub">一次买断 ¥9.9，无月费无订阅，本地永久生效（急用可开启 7 天应急通道）</p>
           </div>
           <button id="btnCloseProModal" type="button" class="icon-close" aria-label="关闭">&times;</button>
         </div>
@@ -328,11 +380,11 @@
             <div class="compare-title">免费体验版</div>
             <div class="compare-price">¥0</div>
             <ul>
-              <li>✓ 单次处理最多 5 张真实发票</li>
+              <li>✓ 单次处理最多 3 张真实发票</li>
               <li>✓ 8 张样例发票全功能演示</li>
               <li>✓ 自动查重 + 财务三表 Excel</li>
-              <li>✓ A4 双拼 / 四拼打印 PDF</li>
-              <li class="muted">× 超出 5 张批量处理受限</li>
+              <li>✓ A4 双拼（2张/页）打印 PDF</li>
+              <li class="muted">× 超出 3 张 / A4 四拼 / ZIP 重命名受限</li>
             </ul>
           </div>
           <div class="compare-col compare-pro">
@@ -341,9 +393,9 @@
             <div class="compare-price">¥9.9 <span>/ 永久</span></div>
             <ul>
               <li>✓ <strong>无限张数</strong>一次拖入批量解析（500+ 张）</li>
-              <li>✓ 自定义报销单抬头 / 报销人 / 部门</li>
-              <li>✓ 导出 Excel 无免费版页脚标注</li>
-              <li>✓ <strong>PDF / OFD / XML</strong> 三格式无限批量解析</li>
+              <li>✓ <strong>一键规范重命名打包 (.zip)</strong>（日期_销售方_金额_票号）</li>
+              <li>✓ <strong>A4 四拼省纸打印</strong> + 图片收据混排（JPG/PNG）</li>
+              <li>✓ 导出 Excel 无免费版页脚标注 · OFD/XML 税号全解析</li>
               <li>✓ 同时解锁<strong>《票汇 Pro》+《红薯卡》</strong>双工具永久 Pro</li>
             </ul>
           </div>
@@ -353,19 +405,40 @@
           <div class="pay-box pay-box-qr">
             <img src="./wechat-tip-qr.jpg" alt="微信赞赏码" class="qr-img-modal" />
             <div>
-              <div class="pay-box-title">微信扫码赞赏支持（随心 ¥1–¥5 / ¥9.9 解锁永久 Pro）</div>
-              <p>觉得好用欢迎微信扫码随心请作者喝杯咖啡 ☕；<strong>赞赏满 ¥9.9</strong> 将截图发至邮箱 <code>zid.liu11@gmail.com</code>，极速回复双工具通用永久激活码（纯本地零广告靠大家支持持续更新）。</p>
+              <div class="pay-box-title">微信扫码赞赏（¥9.9 解锁跨设备永久 Pro）</div>
+              <p>随心赞赏 ¥1–¥5 请喝咖啡 ☕；<strong>赞赏满 ¥9.9</strong> 将截图发至 <code>zid.liu11@gmail.com</code>，极速回复双工具通用永久激活码。</p>
             </div>
           </div>
           <div class="pay-box">
-            <div class="pay-box-title">需要代处理批量发票或企业自动化定制？</div>
-            <p>提供 <strong>Python / Excel / PDF 批处理、企业 AI 工作流（n8n/RAG）与 3D WebGL 定制</strong>；发需求到 <code>zid.liu11@gmail.com</code>，当天出方案与可点击 Demo。</p>
-            <a href="https://zidliu11-ops.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-full">查看全部开源工具与 3D 样板作品集 ↗</a>
+            <div class="pay-box-title">纯扫描图 / 50+ 张杂乱发票人工代整理</div>
+            <p>纯扫描图发票 / 50+ 张杂乱发票代整理：发至 <code>zid.liu11@gmail.com</code>，<strong>¥19.9 起 30 分钟代出标准 Excel + A4 打印件（先验表再付款）</strong>。</p>
+            <div class="pay-box-actions">
+              <button id="btnCopyModalEmail" type="button" class="btn btn-secondary btn-xs">复制邮箱</button>
+              <a href="https://zidliu11-ops.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">全部纯本地工具 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tier 2 Urgent Honor Pass Box -->
+        <div id="urgentPassBox" class="urgent-pass-box">
+          <div class="urgent-pass-row">
+            <div class="urgent-pass-copy">
+              <strong>急用报销等不及邮件？</strong>
+              <span id="urgentPassSub">微信扫码赞赏 ¥9.9 后，可立即自助解锁本机 7 天应急通道（含无限批量 / ZIP 重命名 / A4 四拼）</span>
+            </div>
+            <button id="btnUrgentPass" type="button" class="btn btn-amber btn-sm">我已完成赞赏 · 解锁本机 7 天应急通道</button>
+          </div>
+          <div id="urgentConfirmBox" class="urgent-confirm-box hidden">
+            <p>独立开发零广告、全凭诚信维持。请确认您已通过上方微信赞赏码完成 <strong>¥9.9</strong> 赞赏（后续发截图至 <code>zid.liu11@gmail.com</code> 仍可换取跨设备永久激活码）。</p>
+            <div class="urgent-confirm-actions">
+              <button id="btnConfirmUrgentPass" type="button" class="btn btn-emerald btn-sm" disabled>请稍候确认 (3s)</button>
+              <button id="btnCancelUrgentPass" type="button" class="btn btn-ghost btn-sm">先去扫码</button>
+            </div>
           </div>
         </div>
 
         <div class="activate-box">
-          <label for="inputLicenseKey">已有 Pro 激活码？立即输入解锁：</label>
+          <label for="inputLicenseKey">已有 Pro 永久激活码？立即输入跨设备解锁：</label>
           <div class="activate-row">
             <input id="inputLicenseKey" type="text" placeholder="例如：PHPRO-XXXX-XXXX-XXXX" autocomplete="off" />
             <button id="btnActivateKey" type="button" class="btn btn-emerald">立即激活</button>
@@ -390,6 +463,24 @@
         </div>
       </div>
     </div>
+
+    <!-- Tier 1 Non-Blocking Post-Export Warm Coffee Tip Card -->
+    <aside id="coffeeTipCard" class="coffee-tip-card hidden" role="status" aria-live="polite">
+      <div class="coffee-tip-head">
+        <span id="coffeeTipTitle" class="coffee-tip-title">🎉 文件已保存至本地！</span>
+        <button id="btnCloseCoffeeTip" type="button" class="coffee-tip-close" aria-label="关闭提示">&times;</button>
+      </div>
+      <p class="coffee-tip-desc">纯本地零广告开源工具，如果帮你省下了手工录票和贴票时间：</p>
+      <button id="btnShowCoffeeQr" type="button" class="btn btn-warm btn-sm btn-full">☕ 省了20分钟？扫码 ¥1–¥5 请喝咖啡，无需发邮件</button>
+      <div id="coffeeQrPanel" class="coffee-qr-panel hidden">
+        <img src="./wechat-tip-qr.jpg" alt="微信赞赏码" class="coffee-qr-img" />
+        <div class="coffee-qr-meta">
+          <strong>微信扫码随心请喝咖啡 ☕</strong>
+          <span>无需发邮件，谢谢支持独立开发！</span>
+          <button id="btnCoffeeOpenPro" type="button" class="link-btn">赞赏满 ¥9.9？解锁无限 Pro / 7天应急通道 →</button>
+        </div>
+      </div>
+    </aside>
 
     <!-- Toast Container -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
