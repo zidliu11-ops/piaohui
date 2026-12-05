@@ -24,74 +24,79 @@ function renderStructuredInvoicePreview(inv) {
   const accent = inv.invoiceType.includes('铁路') ? '#1E40AF' : '#9E3D2E';
   ctx.strokeStyle = accent;
   ctx.lineWidth = 2;
-  ctx.strokeRect(28, 108, 904, 396);
+  ctx.strokeRect(28, 104, 904, 404);
 
   ctx.fillStyle = accent;
   ctx.font = '600 28px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(inv.invoiceType || '电子发票（OFD/XML）', 480, 56);
+  ctx.fillText(inv.invoiceType || '电子发票（OFD/XML）', 480, 54);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#334155';
   ctx.font = '15px "SF Mono", Menlo, monospace';
-  ctx.fillText(`发票号码：${inv.invoiceNo || '-'}`, 930, 50);
-  ctx.fillText(`开票日期：${inv.date || '-'}`, 930, 78);
+  ctx.fillText(`发票号码：${inv.invoiceNo || '-'}`, 930, 48);
+  ctx.fillText(`开票日期：${inv.date || '-'}`, 930, 76);
 
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(28, 198); ctx.lineTo(932, 198);
-  ctx.moveTo(480, 108); ctx.lineTo(480, 198);
-  ctx.moveTo(28, 240); ctx.lineTo(932, 240);
-  ctx.moveTo(28, 392); ctx.lineTo(932, 392);
-  ctx.moveTo(28, 444); ctx.lineTo(932, 444);
+  ctx.moveTo(28, 212); ctx.lineTo(932, 212);
+  ctx.moveTo(480, 104); ctx.lineTo(480, 212);
+  ctx.moveTo(28, 252); ctx.lineTo(932, 252);
+  ctx.moveTo(28, 396); ctx.lineTo(932, 396);
+  ctx.moveTo(28, 450); ctx.lineTo(932, 450);
   ctx.stroke();
 
   ctx.textAlign = 'left';
   ctx.fillStyle = accent;
-  ctx.font = '600 15px "PingFang SC", sans-serif';
-  ctx.fillText('购买方信息', 44, 136);
-  ctx.fillText('销售方信息', 496, 136);
+  ctx.font = '600 14px "PingFang SC", sans-serif';
+  ctx.fillText('购买方信息', 44, 130);
+  ctx.fillText('销售方信息', 496, 130);
 
   ctx.fillStyle = '#0F172A';
-  ctx.font = '16px "PingFang SC", sans-serif';
-  ctx.fillText(`名  称：${(inv.buyer || '-').slice(0, 22)}`, 44, 172);
-  ctx.fillText(`名  称：${(inv.seller || '-').slice(0, 22)}`, 496, 172);
+  ctx.font = '15px "PingFang SC", sans-serif';
+  ctx.fillText(`名  称：${(inv.buyer || '-').slice(0, 22)}`, 44, 162);
+  ctx.fillText(`名  称：${(inv.seller || '-').slice(0, 22)}`, 496, 162);
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '13px "SF Mono", Menlo, monospace';
+  ctx.fillText(`购买方税号：${inv.buyerTaxId || '-'}`, 44, 194);
+  ctx.fillText(`销售方税号：${inv.sellerTaxId || '-'}`, 496, 194);
 
   ctx.fillStyle = accent;
   ctx.font = '600 14px "PingFang SC", sans-serif';
-  ctx.fillText('项目名称', 48, 224);
+  ctx.fillText('项目名称', 48, 237);
   ctx.textAlign = 'right';
-  ctx.fillText('不含税金额', 690, 224);
-  ctx.fillText('税额', 805, 224);
-  ctx.fillText('价税合计', 916, 224);
+  ctx.fillText('不含税金额', 690, 237);
+  ctx.fillText('税额', 805, 237);
+  ctx.fillText('价税合计', 916, 237);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#0F172A';
   ctx.font = '16px "PingFang SC", sans-serif';
-  ctx.fillText((inv.itemName || '-').slice(0, 32), 48, 282);
+  ctx.fillText((inv.itemName || '-').slice(0, 32), 48, 294);
 
   ctx.textAlign = 'right';
   ctx.font = '16px "SF Mono", Menlo, monospace';
-  ctx.fillText(`¥${(inv.amountExTax || 0).toFixed(2)}`, 690, 282);
-  ctx.fillText(`¥${(inv.taxAmount || 0).toFixed(2)}`, 805, 282);
+  ctx.fillText(`¥${(inv.amountExTax || 0).toFixed(2)}`, 690, 294);
+  ctx.fillText(`¥${(inv.taxAmount || 0).toFixed(2)}`, 805, 294);
   ctx.font = '700 16px "SF Mono", Menlo, monospace';
-  ctx.fillText(`¥${(inv.totalAmount || 0).toFixed(2)}`, 916, 282);
+  ctx.fillText(`¥${(inv.totalAmount || 0).toFixed(2)}`, 916, 294);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = accent;
   ctx.font = '600 16px "PingFang SC", sans-serif';
-  ctx.fillText('价税合计（小写）', 48, 424);
+  ctx.fillText('价税合计（小写）', 48, 430);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 22px "SF Mono", Menlo, monospace';
-  ctx.fillText(`¥ ${(inv.totalAmount || 0).toFixed(2)}`, 916, 425);
+  ctx.fillText(`¥ ${(inv.totalAmount || 0).toFixed(2)}`, 916, 431);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#64748B';
   ctx.font = '13px "PingFang SC", sans-serif';
-  ctx.fillText(`源文件：${inv.fileName} · 票汇 Pro 纯本地结构化解析视图`, 48, 478);
+  ctx.fillText(`源文件：${inv.fileName} · 票汇 Pro 纯本地结构化解析视图`, 48, 484);
 
   return canvas.toDataURL('image/png');
 }
@@ -108,7 +113,9 @@ export function parseTaxXmlText(xmlString, fileName = 'invoice.xml') {
   const date = normalizeDate(rawDate);
 
   const buyer = extractTag(xmlString, ['BuyerName', 'Gmfmc', 'PurchaserName']);
+  const buyerTaxId = extractTag(xmlString, ['BuyerIdNum', 'BuyerTaxID', 'PurchaserTaxId', 'GmfNsrsbh']);
   const seller = extractTag(xmlString, ['SellerName', 'Xsfmc', 'SaleName']);
+  const sellerTaxId = extractTag(xmlString, ['SellerIdNum', 'SellerTaxID', 'XsfNsrsbh']);
   const itemName = extractTag(xmlString, ['ItemName', 'Spmc', 'TaxClassifiedName', 'GoodsName']) || fileName.replace(/\.(xml|ofd)$/i, '');
 
   const amountExTax = normalizeAmount(extractTag(xmlString, ['TotalAmWithoutTax', 'Hjje', 'TaxExclusiveTotalAmount', 'AmountWithoutTax']));
@@ -134,7 +141,9 @@ export function parseTaxXmlText(xmlString, fileName = 'invoice.xml') {
     invoiceNo,
     date,
     buyer,
+    buyerTaxId,
     seller: seller || '待核对销售方',
+    sellerTaxId,
     itemName,
     amountExTax,
     taxAmount,
@@ -180,13 +189,20 @@ export async function parseOfdArrayBuffer(arrayBuffer, fileName = 'invoice.ofd')
   }
 
   const parsed = parseInvoiceText(extractedText, [], fileName);
+  const taxMatches = [...extractedText.matchAll(/(?:统一社会信用代码|纳税人识别号|购买方税号|销售方税号)\s*[:：]?\s*([0-9A-Z]{15,20})/gi)]
+    .map((m) => m[1].toUpperCase());
+  const enriched = {
+    ...parsed,
+    buyerTaxId: parsed.buyerTaxId || taxMatches[0] || '',
+    sellerTaxId: parsed.sellerTaxId || taxMatches[1] || '',
+    invoiceType: parsed.invoiceType === '电子发票' ? '数电发票 (OFD)' : parsed.invoiceType,
+  };
   return {
     id: `ofd_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    ...parsed,
-    invoiceType: parsed.invoiceType === '电子发票' ? '数电发票 (OFD)' : parsed.invoiceType,
+    ...enriched,
     isDemo: false,
     pdfBytes: null,
-    previewDataUrl: renderStructuredInvoicePreview(parsed),
+    previewDataUrl: renderStructuredInvoicePreview(enriched),
     aspectRatio: 960 / 560,
   };
 }
