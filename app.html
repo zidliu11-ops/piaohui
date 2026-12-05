@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>票汇 Pro — 纯本地电子发票批量汇总 Excel &amp; A4 双拼打印工作台</title>
+  <meta name="description" content="100% 浏览器纯本地运行，发票绝不上传服务器。拖入多张电子发票 PDF，自动识别金额税额、自动查重、一键导出财务三表 Excel 与 A4 双拼打印 PDF。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M9 8h14v16l-2.5-1.8L18 24l-2-1.8L14 24l-2.5-1.8L9 24V8z' fill='%23fff'/%3E%3Cpath d='M12.5 13h7M12.5 16.5h5' stroke='%232563EB' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/>
+              <path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <span class="brand-name">票汇 Pro</span>
+              <span id="planBadge" class="plan-badge">免费体验版</span>
+            </div>
+            <span class="brand-sub">纯本地电子发票报销与 A4 双拼打印工作台</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="privacy-pill" title="所有 PDF 解析、Excel 生成和 A4 拼版均在您的浏览器内存中完成，断网亦可运行">
+            <span class="pulse-dot"></span>
+            <span>零上传 · 纯本地处理</span>
+          </div>
+          <button id="btnOpenProTop" class="btn btn-primary btn-sm">
+            <span>解锁无限版 ¥9.9</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Hero + Dropzone Strip -->
+      <section class="hero-grid">
+        <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="上传电子发票 PDF/OFD/XML 文件">
+          <input id="fileInput" type="file" accept=".pdf,.ofd,.xml,application/pdf,text/xml,application/xml" multiple hidden />
+          <div class="dropzone-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="dropzone-copy">
+            <h1 class="dropzone-title">拖入多张 PDF / OFD / XML 电子发票，秒出报销台账与 A4 双拼打印件</h1>
+            <p class="dropzone-desc">三格式全兼容：国家税务总局数电票（PDF/OFD/XML）、增值税电子发票、铁路电子客票、滴滴发票 · 100% 本地开源可审计</p>
+          </div>
+          <div class="dropzone-actions">
+            <button id="btnSelectFiles" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              <span>选择发票 PDF / OFD / XML（可多选）</span>
+            </button>
+            <button id="btnLoadDemo" type="button" class="btn btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>一键体验 8 张真实样例（含重复票预警）</span>
+            </button>
+          </div>
+          <div id="parseProgressWrap" class="progress-wrap hidden">
+            <div class="progress-meta">
+              <span id="parseProgressText">正在本地解析 PDF...</span>
+              <span id="parseProgressPct" class="tabular">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="parseProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="spec-card">
+          <div class="spec-header">为什么财务与职场人都在用</div>
+          <ul class="spec-list">
+            <li>
+              <span class="spec-icon spec-blue">01</span>
+              <div>
+                <strong>100% 本地解析，发票绝不出电脑</strong>
+                <p>纯浏览器内存运算，公司税号、金额、抬头零云端泄露风险。</p>
+              </div>
+            </li>
+            <li>
+              <span class="spec-icon spec-red">02</span>
+              <div>
+                <strong>毫秒级发票号查重防重复报销</strong>
+                <p>自动比对 20 位/8 位发票号码与金额指纹，重复票自动标红拦截。</p>
+              </div>
+            </li>
+            <li>
+              <span class="spec-icon spec-green">03</span>
+              <div>
+                <strong>财务三表 Excel + A4 裁剪双拼 PDF</strong>
+                <p>一键导出明细+分类汇总+查重表，省去手工贴票和逐张录入。</p>
+              </div>
+            </li>
+          </ul>
+          <div class="spec-quota">
+            <span id="quotaHint">当前免费体验额度：单批最多 5 张真实发票（样例不限）</span>
+            <button id="btnOpenProCard" type="button" class="link-btn">升级 ¥9.9 永久无限 →</button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Duplicate Alert Banner -->
+      <div id="duplicateBanner" class="alert-banner hidden" role="alert">
+        <div class="alert-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="duplicateBannerText">检测到 1 张重复发票，导出报销单与打印件时默认已为您自动拦截。</span>
+        </div>
+        <button id="btnRemoveDuplicates" type="button" class="btn btn-danger-outline btn-xs">一键移除重复发票</button>
+      </div>
+
+      <!-- KPI Summary Strip -->
+      <section class="kpi-grid" aria-label="报销汇总核心指标">
+        <div class="kpi-card">
+          <div class="kpi-label">有效报销总额（价税合计）</div>
+          <div id="kpiTotalAmount" class="kpi-value tabular">¥0.00</div>
+          <div id="kpiExTaxSub" class="kpi-sub tabular">不含税 ¥0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">累计进项税额</div>
+          <div id="kpiTaxAmount" class="kpi-value tabular">¥0.00</div>
+          <div id="kpiTaxRateSub" class="kpi-sub tabular">综合税负 0.0%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">有效发票张数</div>
+          <div id="kpiValidCount" class="kpi-value tabular">0 张</div>
+          <div id="kpiCategorySub" class="kpi-sub">覆盖 0 个费用分类</div>
+        </div>
+        <div id="kpiAlertCard" class="kpi-card">
+          <div class="kpi-label">重复 / 待核对预警</div>
+          <div id="kpiAlertCount" class="kpi-value tabular">0 条</div>
+          <div id="kpiAlertSub" class="kpi-sub">全部状态正常</div>
+        </div>
+      </section>
+
+      <!-- Category Distribution Bar -->
+      <section id="categorySection" class="panel category-panel hidden">
+        <div class="panel-header-inline">
+          <h2 class="panel-title">费用结构分布</h2>
+          <span class="panel-meta">仅统计有效发票 · 点击台账分类标签可手动修正</span>
+        </div>
+        <div id="categoryBar" class="stacked-bar" role="img" aria-label="费用分类占比条"></div>
+        <div id="categoryLegend" class="category-legend"></div>
+      </section>
+
+      <!-- Main Interactive Workbench -->
+      <section class="panel workbench-panel">
+        <div class="workbench-toolbar">
+          <div class="tabs" role="tablist">
+            <button id="tabLedger" type="button" class="tab-btn active" role="tab" aria-selected="true">
+              <span>智能报销台账</span>
+              <span id="tabLedgerCount" class="tab-count tabular">0</span>
+            </button>
+            <button id="tabPrint" type="button" class="tab-btn" role="tab" aria-selected="false">
+              <span>A4 拼版打印预览</span>
+              <span id="tabPrintPages" class="tab-count tabular">0 页</span>
+            </button>
+          </div>
+
+          <div id="ledgerControls" class="toolbar-right">
+            <div class="search-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="searchInput" type="search" placeholder="搜索销售方 / 发票号 / 项目..." />
+            </div>
+            <select id="filterStatus" class="select-sm" aria-label="按状态筛选">
+              <option value="all">全部状态</option>
+              <option value="valid">仅有效</option>
+              <option value="duplicate">仅重复预警</option>
+              <option value="review">仅待核对</option>
+            </select>
+            <select id="filterCategory" class="select-sm" aria-label="按费用分类筛选">
+              <option value="all">全部分类</option>
+            </select>
+          </div>
+
+          <div id="printControls" class="toolbar-right hidden">
+            <div class="segmented">
+              <button id="btnLayout2Up" type="button" class="seg-btn active">A4 双拼（2张/页）</button>
+              <button id="btnLayout4Up" type="button" class="seg-btn">A4 四拼（4张/页）</button>
+            </div>
+            <label class="checkbox-inline">
+              <input id="chkCutLine" type="checkbox" checked />
+              <span>裁剪虚线</span>
+            </label>
+            <label class="checkbox-inline">
+              <input id="chkExcludeDup" type="checkbox" checked />
+              <span>自动排除重复票</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Optional Report Metadata Bar (Excel Header) -->
+        <div id="metaBar" class="meta-bar hidden">
+          <div class="meta-field">
+            <label for="inputReportTitle">报销单抬头</label>
+            <input id="inputReportTitle" type="text" value="2026年12月费用报销汇总表" />
+          </div>
+          <div class="meta-field">
+            <label for="inputApplicant">报销人</label>
+            <input id="inputApplicant" type="text" placeholder="选填（写入 Excel 表头）" />
+          </div>
+          <div class="meta-field">
+            <label for="inputDepartment">部门</label>
+            <input id="inputDepartment" type="text" placeholder="选填（写入 Excel 表头）" />
+          </div>
+        </div>
+
+        <!-- Tab 1: Ledger View -->
+        <div id="viewLedger" class="workbench-body">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10"/><path d="M7 12h6"/><path d="M7 16h4"/></svg>
+            </div>
+            <h3>尚未导入任何电子发票</h3>
+            <p>拖入任意数量的电子发票 PDF 到上方区域，或点击「一键体验 8 张真实样例」立即查看查重预警、Excel 导出与 A4 双拼效果。</p>
+            <button id="btnEmptyDemo" type="button" class="btn btn-secondary btn-sm">立即载入 8 张样例发票</button>
+          </div>
+
+          <div id="tableWrap" class="table-wrap hidden">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th class="col-idx">#</th>
+                  <th class="col-status">状态</th>
+                  <th class="col-cat">费用分类</th>
+                  <th class="col-date sortable" data-sort="date">开票日期 ↕</th>
+                  <th class="col-no">发票号码</th>
+                  <th class="col-seller">销售方 / 项目内容</th>
+                  <th class="col-num sortable" data-sort="amountExTax">不含税 ↕</th>
+                  <th class="col-num sortable" data-sort="taxAmount">税额 ↕</th>
+                  <th class="col-num sortable" data-sort="totalAmount">价税合计 ↕</th>
+                  <th class="col-act">操作</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: Print Imposition View -->
+        <div id="viewPrint" class="workbench-body print-desk hidden">
+          <div id="printEmptyState" class="empty-state">
+            <h3>暂无可排版的发票</h3>
+            <p>请先导入电子发票或点击载入样例发票，系统将实时生成标准 A4 双拼/四拼打印预览。</p>
+          </div>
+          <div id="a4PreviewGrid" class="a4-preview-grid"></div>
+        </div>
+
+        <!-- Sticky Footer Export Bar -->
+        <div id="actionBar" class="action-bar hidden">
+          <div class="action-bar-left">
+            <span id="actionSummary" class="action-summary tabular">已就绪：0 张有效发票 · 合计 ¥0.00</span>
+            <button id="btnClearAll" type="button" class="btn btn-ghost btn-sm">清空全部</button>
+          </div>
+          <div class="action-bar-right">
+            <button id="btnExportExcel" type="button" class="btn btn-emerald">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/><path d="M10 9H8"/></svg>
+              <span>导出财务三表 Excel (.xlsx)</span>
+            </button>
+            <button id="btnExportPdf" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span id="btnExportPdfLabel">导出 A4 双拼打印 PDF</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Support + Independent Developer Studio Strip -->
+      <section class="studio-grid">
+        <div class="support-card">
+          <div class="support-copy">
+            <span class="mini-tag">独立开发 · 零广告零隐私上传</span>
+            <h3>这个工具帮您省下了加班贴发票的时间？</h3>
+            <p>票汇 Pro 由独立全栈开发者维护，零弹窗广告、绝不收集任何财务数据。您可以 <strong>¥9.9 一次买断无限批量 Pro 版</strong>，或随手扫码赞赏 ¥1–¥5 支持我们持续迭代支持 OFD 与更多发票格式。</p>
+            <div class="support-btns">
+              <button id="btnOpenProFooter" type="button" class="btn btn-primary btn-sm">获取 ¥9.9 永久 Pro 激活码</button>
+              <a id="mbdQuickLink" href="https://mbd.pub/o/author-bW6TlGpnZQ==/work" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">前往面包多自动发货页 ↗</a>
+            </div>
+          </div>
+          <div class="qr-card-mini">
+            <img src="./wechat-tip-qr.jpg" alt="微信赞赏码" class="qr-img-mini" />
+            <span>微信扫码赞赏支持</span>
+          </div>
+        </div>
+
+        <div class="custom-card">
+          <span class="mini-tag mini-tag-indigo">企业定制 / 技术合作</span>
+          <h3>需要定制企业报销自动化、AI 工作流或专属工具？</h3>
+          <p>承接短平快技术定制：<strong>Python/Excel/PDF 批处理、Dify/Coze/n8n AI 智能体工作流、外贸/电商独立站原型、数据看板</strong>。支持先看可运行 Demo 再合作，沟通高效透明。</p>
+          <div class="custom-contact">
+            <span class="contact-pill">邮箱：zid.liu11@gmail.com</span>
+            <button id="btnCopyEmail" type="button" class="btn btn-ghost btn-xs">复制邮箱</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>票汇 Pro · 100% 本地纯浏览器运行 · 财务数据不出本机</span>
+      <span>支持数电普票 / 数电专票 / 增值税电子发票 / 铁路客票</span>
+    </footer>
+
+    <!-- Pro Unlock & Support Modal -->
+    <div id="proModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
+      <div class="modal-card modal-pro">
+        <div class="modal-header">
+          <div>
+            <h2 id="proModalTitle">解锁 票汇 Pro 永久版</h2>
+            <p class="modal-sub">一次买断 ¥9.9，无月费无订阅，本地永久生效</p>
+          </div>
+          <button id="btnCloseProModal" type="button" class="icon-close" aria-label="关闭">&times;</button>
+        </div>
+
+        <div id="proLimitNotice" class="pro-notice hidden"></div>
+
+        <div class="compare-grid">
+          <div class="compare-col">
+            <div class="compare-title">免费体验版</div>
+            <div class="compare-price">¥0</div>
+            <ul>
+              <li>✓ 单次处理最多 5 张真实发票</li>
+              <li>✓ 8 张样例发票全功能演示</li>
+              <li>✓ 自动查重 + 财务三表 Excel</li>
+              <li>✓ A4 双拼 / 四拼打印 PDF</li>
+              <li class="muted">× 超出 5 张批量处理受限</li>
+            </ul>
+          </div>
+          <div class="compare-col compare-pro">
+            <div class="compare-badge">推荐 · 一次买断</div>
+            <div class="compare-title">票汇 Pro 永久版</div>
+            <div class="compare-price">¥9.9 <span>/ 永久</span></div>
+            <ul>
+              <li>✓ <strong>无限张数</strong>一次拖入批量解析（500+ 张）</li>
+              <li>✓ 自定义报销单抬头 / 报销人 / 部门</li>
+              <li>✓ 导出 Excel 无免费版页脚标注</li>
+              <li>✓ 附赠<strong>完全离线单机版压缩包</strong></li>
+              <li>✓ 后续 OFD / 新税票格式免费升级</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pay-channels">
+          <div class="pay-box">
+            <div class="pay-box-title">方式一：面包多 24 小时自动发码（推荐）</div>
+            <p>支持微信 / 支付宝付款，付款后秒得 <strong>Pro 永久激活码 + 离线单机版下载</strong>。</p>
+            <a id="mbdModalLink" href="https://mbd.pub/o/author-bW6TlGpnZQ==/work" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">前往面包多购买（¥9.9 自动发货）↗</a>
+          </div>
+          <div class="pay-box pay-box-qr">
+            <img src="./wechat-tip-qr.jpg" alt="微信赞赏码" class="qr-img-modal" />
+            <div>
+              <div class="pay-box-title">方式二：微信赞赏直通</div>
+              <p>微信扫码赞赏 <strong>¥9.9</strong>，然后发截图至邮箱 <code>zid.liu11@gmail.com</code>，极速回复专属永久激活码（也欢迎随心赞赏 ¥1–¥5 支持更新）。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="activate-box">
+          <label for="inputLicenseKey">已有 Pro 激活码？立即输入解锁：</label>
+          <div class="activate-row">
+            <input id="inputLicenseKey" type="text" placeholder="例如：PHPRO-XXXX-XXXX-XXXX" autocomplete="off" />
+            <button id="btnActivateKey" type="button" class="btn btn-emerald">立即激活</button>
+          </div>
+          <div id="activateMsg" class="activate-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single Invoice Lightbox Preview Modal -->
+    <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+      <div class="modal-card modal-preview">
+        <div class="modal-header">
+          <div>
+            <h2 id="previewModalTitle">原票预览</h2>
+            <p id="previewModalSub" class="modal-sub"></p>
+          </div>
+          <button id="btnClosePreview" type="button" class="icon-close" aria-label="关闭">&times;</button>
+        </div>
+        <div class="preview-stage">
+          <img id="previewModalImg" alt="电子发票原票预览" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
