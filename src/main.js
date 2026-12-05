@@ -666,6 +666,18 @@ function bindEvents() {
     showToast('已清空当前工作台');
   });
 
+  // Track post-export gratitude prompt (shown politely at most once per session after a real download)
+  let exportSupportShown = false;
+  function promptSupportAfterExport(kindLabel) {
+    if (state.isPro || exportSupportShown) return;
+    exportSupportShown = true;
+    setTimeout(() => {
+      openProModal(
+        `🎉 ${kindLabel}已保存至您的电脑！如果票汇 Pro 帮您省下了手工录票与贴票时间，欢迎微信扫码随心请作者喝杯咖啡（¥1–¥5），或 ¥9.9 一次买断永久无限版。`
+      );
+    }, 900);
+  }
+
   els.btnExportExcel.addEventListener('click', () => {
     try {
       exportReimbursementExcel(state.invoices, {
@@ -676,6 +688,7 @@ function bindEvents() {
         isPro: state.isPro,
       });
       showToast('财务三表 Excel 已导出（含明细台账 + 分类汇总 + 查重核查）');
+      promptSupportAfterExport('财务三表 Excel ');
     } catch (err) {
       showToast(`导出 Excel 失败：${err.message}`);
     }
@@ -692,6 +705,7 @@ function bindEvents() {
         excludeDuplicates: state.excludeDuplicates,
       });
       showToast(`已生成并下载 A4 ${state.perPage === 4 ? '四拼' : '双拼'}打印版 PDF`);
+      promptSupportAfterExport(`A4 ${state.perPage === 4 ? '四拼' : '双拼'}打印版 PDF `);
     } catch (err) {
       showToast(`导出 PDF 失败：${err.message}`);
     } finally {
