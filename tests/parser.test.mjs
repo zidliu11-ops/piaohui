@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import JSZip from 'jszip';
 import { parseInvoiceText, annotateDuplicates, classifyInvoice } from '../src/parser.js';
+import { parseTaxXmlText, parseOfdArrayBuffer } from '../src/ofdXmlParser.js';
 import { computeChecksum, verifyLicenseKey } from '../src/license.js';
 
 // 1. Test 数电普通发票 parsing
@@ -81,4 +83,39 @@ assert.equal(verifyLicenseKey('INVALID'), false);
 assert.equal(classifyInvoice('', '星巴克企业管理有限公司', '*餐饮服务*拿铁'), '餐饮招待');
 assert.equal(classifyInvoice('', '阿里云计算有限公司', '*信息技术服务*ECS'), '技术服务');
 
-console.log('ALL 6 PARSER & LICENSE TESTS PASSED ✓');
+// 7. Test State Taxation Administration official e-invoice XML (数电票 XML)
+const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
+<EInvoice>
+  <Header><EIid>26312000000889900112</EIid></Header>
+  <EInvoiceData>
+    <SellerInformation><SellerName>杭州极光智能科技有限公司</SellerName></SellerInformation>
+    <BuyerInformation><BuyerName>上海星辰科技有限公司</BuyerName></BuyerInformation>
+    <BasicInformation>
+      <IssueTime>2026-12-03 14:22:10</IssueTime>
+      <TotalAmWithoutTax>1886.79</TotalAmWithoutTax>
+      <TotalTaxAm>113.21</TotalTaxAm>
+      <TotalTax-includedAmount>2000.00</TotalTax-includedAmount>
+    </BasicInformation>
+    <IssuItemInformation><ItemName>*信息技术服务*云主机与API加速包</ItemName></IssuItemInformation>
+  </EInvoiceData>
+  <GeneralOrSpecialVAT>电子发票（增值税专用发票）</GeneralOrSpecialVAT>
+</EInvoice>`;
+const rXml = parseTaxXmlText(sampleXml, 'cloud_invoice.xml');
+assert.equal(rXml.invoiceNo, '26312000000889900112');
+assert.equal(rXml.date, '2026-12-03');
+assert.equal(rXml.seller, '杭州极光智能科技有限公司');
+assert.equal(rXml.totalAmount, 2000.00);
+assert.equal(rXml.taxAmount, 113.21);
+assert.equal(rXml.category, '技术服务');
+assert.equal(rXml.confidence, 'verified');
+
+// 8. Test real zipped .ofd archive parsing (OFD ZIP + original_invoice.xml)
+const ofdZip = new JSZip();
+ofdZip.file('Doc_0/Attachs/original_invoice.xml', sampleXml);
+const ofdBuf = await ofdZip.generateAsync({ type: 'arraybuffer' });
+const rOfd = await parseOfdArrayBuffer(ofdBuf, 'tax_shudian.ofd');
+assert.equal(rOfd.invoiceNo, '26312000000889900112');
+assert.equal(rOfd.totalAmount, 2000.00);
+assert.equal(rOfd.seller, '杭州极光智能科技有限公司');
+
+console.log('ALL 8 PDF / OFD / XML PARSER & LICENSE TESTS PASSED ✓');
