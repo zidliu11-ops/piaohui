@@ -5,6 +5,7 @@ import {
   normalizeAmount,
   parsePdfFile,
 } from './parser.js';
+import { parseOfdFile, parseXmlFile } from './ofdXmlParser.js';
 import { buildDemoInvoices } from './demoData.js';
 import { exportA4ImposedPdf, exportReimbursementExcel } from './exporter.js';
 import { getFreeLimit, isProUnlocked, saveLicenseKey } from './license.js';
@@ -163,23 +164,29 @@ function setInvoices(rawList) {
 }
 
 async function handlePdfFiles(fileList) {
-  const pdfFiles = [...fileList].filter(
-    (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-  );
-  if (pdfFiles.length === 0) {
-    showToast('请拖入 PDF 格式的电子发票文件');
+  const supportedFiles = [...fileList].filter((f) => {
+    const lower = f.name.toLowerCase();
+    return (
+      f.type === 'application/pdf' ||
+      lower.endsWith('.pdf') ||
+      lower.endsWith('.ofd') ||
+      lower.endsWith('.xml')
+    );
+  });
+  if (supportedFiles.length === 0) {
+    showToast('请拖入 PDF、OFD 或数电 XML 格式的电子发票文件');
     return;
   }
 
   // Remove existing demo items when importing real files
   const existingReal = state.invoices.filter((i) => !i.isDemo);
   const freeLimit = getFreeLimit();
-  let filesToParse = pdfFiles;
+  let filesToParse = supportedFiles;
   let hitLimit = false;
 
-  if (!state.isPro && existingReal.length + pdfFiles.length > freeLimit) {
+  if (!state.isPro && existingReal.length + supportedFiles.length > freeLimit) {
     const allowed = Math.max(0, freeLimit - existingReal.length);
-    filesToParse = pdfFiles.slice(0, allowed);
+    filesToParse = supportedFiles.slice(0, allowed);
     hitLimit = true;
     if (allowed === 0) {
       openProModal(`免费版单批最多支持 ${freeLimit} 张真实发票，您已达上限。升级 ¥9.9 永久 Pro 版即可无限批量导入！`);
@@ -192,16 +199,24 @@ async function handlePdfFiles(fileList) {
 
   for (let i = 0; i < filesToParse.length; i++) {
     const file = filesToParse[i];
+    const lower = file.name.toLowerCase();
     const pct = Math.round(((i + 1) / filesToParse.length) * 100);
     els.parseProgressText.textContent = `正在本地解析 (${i + 1}/${filesToParse.length})：${file.name}`;
     els.parseProgressPct.textContent = `${pct}%`;
     els.parseProgressBar.style.width = `${pct}%`;
 
     try {
-      const parsed = await parsePdfFile(file, pdfjsLib);
+      let parsed;
+      if (lower.endsWith('.ofd')) {
+        parsed = await parseOfdFile(file);
+      } else if (lower.endsWith('.xml')) {
+        parsed = await parseXmlFile(file);
+      } else {
+        parsed = await parsePdfFile(file, pdfjsLib);
+      }
       parsedBatch.push(parsed);
     } catch (err) {
-      console.error('PDF parse error:', file.name, err);
+      console.error('Invoice parse error:', file.name, err);
       parsedBatch.push({
         id: `err_${Date.now()}_${i}`,
         fileName: file.name,
@@ -210,8 +225,8 @@ async function handlePdfFiles(fileList) {
         invoiceNo: '',
         date: '',
         buyer: '',
-        seller: '无法自动读取文本（可能为纯扫描图）',
-        itemName: file.name.replace(/\.pdf$/i, ''),
+        seller: '无法自动读取文本（可能为纯扫描图或损坏文件）',
+        itemName: file.name.replace(/\.(pdf|ofd|xml)$/i, ''),
         amountExTax: 0,
         taxAmount: 0,
         totalAmount: 0,
@@ -233,7 +248,7 @@ async function handlePdfFiles(fileList) {
   setInvoices([...existingReal, ...parsedBatch]);
 
   if (hitLimit) {
-    openProModal(`已为您免费解析前 ${freeLimit} 张真实发票，剩余 ${pdfFiles.length - filesToParse.length} 张需要解锁 ¥9.9 Pro 永久版以取消批量限制。`);
+    openProModal(`已为您免费解析前 ${freeLimit} 张真实发票，剩余 ${supportedFiles.length - filesToParse.length} 张需要解锁 ¥9.9 Pro 永久版以取消批量限制。`);
   } else {
     showToast(`已在本地完成 ${parsedBatch.length} 张发票解析`);
   }
