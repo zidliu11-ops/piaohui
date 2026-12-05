@@ -1,0 +1,732 @@
+import * as pdfjsLib from 'pdfjs-dist';
+import {
+  CATEGORIES,
+  annotateDuplicates,
+  normalizeAmount,
+  parsePdfFile,
+} from './parser.js';
+import { buildDemoInvoices } from './demoData.js';
+import { exportA4ImposedPdf, exportReimbursementExcel } from './exporter.js';
+import { getFreeLimit, isProUnlocked, saveLicenseKey } from './license.js';
+
+// Point PDF.js worker to our bundled local copy (zero external CDN dependency!)
+pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+
+const state = {
+  invoices: [],
+  activeTab: 'ledger', // 'ledger' | 'print'
+  searchQuery: '',
+  filterStatus: 'all',
+  filterCategory: 'all',
+  sortField: null,
+  sortDir: 'desc',
+  perPage: 2,
+  showCutLine: true,
+  excludeDuplicates: true,
+  isPro: isProUnlocked(),
+};
+
+// DOM References
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  planBadge: $('planBadge'),
+  quotaHint: $('quotaHint'),
+  dropZone: $('dropZone'),
+  fileInput: $('fileInput'),
+  btnSelectFiles: $('btnSelectFiles'),
+  btnLoadDemo: $('btnLoadDemo'),
+  btnEmptyDemo: $('btnEmptyDemo'),
+  parseProgressWrap: $('parseProgressWrap'),
+  parseProgressText: $('parseProgressText'),
+  parseProgressPct: $('parseProgressPct'),
+  parseProgressBar: $('parseProgressBar'),
+  duplicateBanner: $('duplicateBanner'),
+  duplicateBannerText: $('duplicateBannerText'),
+  btnRemoveDuplicates: $('btnRemoveDuplicates'),
+  kpiTotalAmount: $('kpiTotalAmount'),
+  kpiExTaxSub: $('kpiExTaxSub'),
+  kpiTaxAmount: $('kpiTaxAmount'),
+  kpiTaxRateSub: $('kpiTaxRateSub'),
+  kpiValidCount: $('kpiValidCount'),
+  kpiCategorySub: $('kpiCategorySub'),
+  kpiAlertCard: $('kpiAlertCard'),
+  kpiAlertCount: $('kpiAlertCount'),
+  kpiAlertSub: $('kpiAlertSub'),
+  categorySection: $('categorySection'),
+  categoryBar: $('categoryBar'),
+  categoryLegend: $('categoryLegend'),
+  tabLedger: $('tabLedger'),
+  tabPrint: $('tabPrint'),
+  tabLedgerCount: $('tabLedgerCount'),
+  tabPrintPages: $('tabPrintPages'),
+  ledgerControls: $('ledgerControls'),
+  printControls: $('printControls'),
+  metaBar: $('metaBar'),
+  inputReportTitle: $('inputReportTitle'),
+  inputApplicant: $('inputApplicant'),
+  inputDepartment: $('inputDepartment'),
+  searchInput: $('searchInput'),
+  filterStatus: $('filterStatus'),
+  filterCategory: $('filterCategory'),
+  btnLayout2Up: $('btnLayout2Up'),
+  btnLayout4Up: $('btnLayout4Up'),
+  chkCutLine: $('chkCutLine'),
+  chkExcludeDup: $('chkExcludeDup'),
+  viewLedger: $('viewLedger'),
+  viewPrint: $('viewPrint'),
+  emptyState: $('emptyState'),
+  tableWrap: $('tableWrap'),
+  ledgerTbody: $('ledgerTbody'),
+  printEmptyState: $('printEmptyState'),
+  a4PreviewGrid: $('a4PreviewGrid'),
+  actionBar: $('actionBar'),
+  actionSummary: $('actionSummary'),
+  btnClearAll: $('btnClearAll'),
+  btnExportExcel: $('btnExportExcel'),
+  btnExportPdf: $('btnExportPdf'),
+  btnExportPdfLabel: $('btnExportPdfLabel'),
+  proModal: $('proModal'),
+  proLimitNotice: $('proLimitNotice'),
+  btnOpenProTop: $('btnOpenProTop'),
+  btnOpenProCard: $('btnOpenProCard'),
+  btnOpenProFooter: $('btnOpenProFooter'),
+  btnCloseProModal: $('btnCloseProModal'),
+  inputLicenseKey: $('inputLicenseKey'),
+  btnActivateKey: $('btnActivateKey'),
+  activateMsg: $('activateMsg'),
+  previewModal: $('previewModal'),
+  previewModalTitle: $('previewModalTitle'),
+  previewModalSub: $('previewModalSub'),
+  previewModalImg: $('previewModalImg'),
+  btnClosePreview: $('btnClosePreview'),
+  btnCopyEmail: $('btnCopyEmail'),
+  toast: $('toast'),
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2800);
+}
+
+function formatMoney(n) {
+  const num = Number(n) || 0;
+  return `¥${num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function updatePlanUI() {
+  if (state.isPro) {
+    els.planBadge.textContent = 'Pro 永久版已激活';
+    els.planBadge.classList.add('pro');
+    els.btnOpenProTop.textContent = 'Pro 已激活 ✓';
+    els.quotaHint.textContent = '当前 Pro 永久版：不限发票张数 · 财务表头定制已解锁';
+    els.btnOpenProCard.classList.add('hidden');
+  } else {
+    els.planBadge.textContent = '免费体验版';
+    els.planBadge.classList.remove('pro');
+    els.btnOpenProTop.textContent = '解锁无限版 ¥9.9';
+    els.quotaHint.textContent = `当前免费体验额度：单批最多 ${getFreeLimit()} 张真实发票（样例不限）`;
+    els.btnOpenProCard.classList.remove('hidden');
+  }
+}
+
+function openProModal(noticeText = '') {
+  if (noticeText) {
+    els.proLimitNotice.textContent = noticeText;
+    els.proLimitNotice.classList.remove('hidden');
+  } else {
+    els.proLimitNotice.classList.add('hidden');
+  }
+  els.activateMsg.textContent = '';
+  els.activateMsg.className = 'activate-msg';
+  els.proModal.classList.remove('hidden');
+}
+
+function closeProModal() {
+  els.proModal.classList.add('hidden');
+}
+
+function setInvoices(rawList) {
+  state.invoices = annotateDuplicates(rawList);
+  renderAll();
+}
+
+async function handlePdfFiles(fileList) {
+  const pdfFiles = [...fileList].filter(
+    (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+  );
+  if (pdfFiles.length === 0) {
+    showToast('请拖入 PDF 格式的电子发票文件');
+    return;
+  }
+
+  // Remove existing demo items when importing real files
+  const existingReal = state.invoices.filter((i) => !i.isDemo);
+  const freeLimit = getFreeLimit();
+  let filesToParse = pdfFiles;
+  let hitLimit = false;
+
+  if (!state.isPro && existingReal.length + pdfFiles.length > freeLimit) {
+    const allowed = Math.max(0, freeLimit - existingReal.length);
+    filesToParse = pdfFiles.slice(0, allowed);
+    hitLimit = true;
+    if (allowed === 0) {
+      openProModal(`免费版单批最多支持 ${freeLimit} 张真实发票，您已达上限。升级 ¥9.9 永久 Pro 版即可无限批量导入！`);
+      return;
+    }
+  }
+
+  els.parseProgressWrap.classList.remove('hidden');
+  const parsedBatch = [];
+
+  for (let i = 0; i < filesToParse.length; i++) {
+    const file = filesToParse[i];
+    const pct = Math.round(((i + 1) / filesToParse.length) * 100);
+    els.parseProgressText.textContent = `正在本地解析 (${i + 1}/${filesToParse.length})：${file.name}`;
+    els.parseProgressPct.textContent = `${pct}%`;
+    els.parseProgressBar.style.width = `${pct}%`;
+
+    try {
+      const parsed = await parsePdfFile(file, pdfjsLib);
+      parsedBatch.push(parsed);
+    } catch (err) {
+      console.error('PDF parse error:', file.name, err);
+      parsedBatch.push({
+        id: `err_${Date.now()}_${i}`,
+        fileName: file.name,
+        invoiceType: '待核对发票',
+        invoiceCode: '',
+        invoiceNo: '',
+        date: '',
+        buyer: '',
+        seller: '无法自动读取文本（可能为纯扫描图）',
+        itemName: file.name.replace(/\.pdf$/i, ''),
+        amountExTax: 0,
+        taxAmount: 0,
+        totalAmount: 0,
+        category: '其他费用',
+        confidence: 'review',
+        isDemo: false,
+        pdfBytes: null,
+        previewDataUrl: '',
+        aspectRatio: 1.6,
+      });
+    }
+  }
+
+  setTimeout(() => {
+    els.parseProgressWrap.classList.add('hidden');
+    els.parseProgressBar.style.width = '0%';
+  }, 350);
+
+  setInvoices([...existingReal, ...parsedBatch]);
+
+  if (hitLimit) {
+    openProModal(`已为您免费解析前 ${freeLimit} 张真实发票，剩余 ${pdfFiles.length - filesToParse.length} 张需要解锁 ¥9.9 Pro 永久版以取消批量限制。`);
+  } else {
+    showToast(`已在本地完成 ${parsedBatch.length} 张发票解析`);
+  }
+}
+
+function getFilteredInvoices() {
+  let list = [...state.invoices];
+  const q = state.searchQuery.trim().toLowerCase();
+  if (q) {
+    list = list.filter((i) =>
+      [i.seller, i.invoiceNo, i.itemName, i.fileName, i.category, i.date]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }
+  if (state.filterStatus !== 'all') {
+    list = list.filter((i) => i.status === state.filterStatus);
+  }
+  if (state.filterCategory !== 'all') {
+    list = list.filter((i) => i.category === state.filterCategory);
+  }
+  if (state.sortField) {
+    const dir = state.sortDir === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      const va = a[state.sortField];
+      const vb = b[state.sortField];
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+      return String(va || '').localeCompare(String(vb || '')) * dir;
+    });
+  }
+  return list;
+}
+
+function renderAll() {
+  const all = state.invoices;
+  const valid = all.filter((i) => !i.isDuplicate);
+  const dups = all.filter((i) => i.isDuplicate);
+  const reviews = all.filter((i) => !i.isDuplicate && i.status === 'review');
+
+  const totalAmount = valid.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+  const totalExTax = valid.reduce((s, i) => s + (Number(i.amountExTax) || 0), 0);
+  const totalTax = valid.reduce((s, i) => s + (Number(i.taxAmount) || 0), 0);
+  const taxRatio = totalExTax > 0 ? (totalTax / totalExTax) * 100 : 0;
+
+  const uniqueCats = new Set(valid.map((i) => i.category));
+
+  // KPIs
+  els.kpiTotalAmount.textContent = formatMoney(totalAmount);
+  els.kpiExTaxSub.textContent = `不含税 ${formatMoney(totalExTax)}`;
+  els.kpiTaxAmount.textContent = formatMoney(totalTax);
+  els.kpiTaxRateSub.textContent = `综合税负 ${taxRatio.toFixed(1)}%`;
+  els.kpiValidCount.textContent = `${valid.length} 张`;
+  els.kpiCategorySub.textContent = `覆盖 ${uniqueCats.size} 个费用分类`;
+
+  const alertTotal = dups.length + reviews.length;
+  els.kpiAlertCount.textContent = `${alertTotal} 条`;
+  if (dups.length > 0) {
+    els.kpiAlertCard.classList.add('danger-state');
+    els.kpiAlertSub.textContent = `${dups.length} 张重复预警${reviews.length ? ` · ${reviews.length} 张待核对` : ''}`;
+    els.duplicateBanner.classList.remove('hidden');
+    els.duplicateBannerText.textContent = `检测到 ${dups.length} 张重复发票（发票号码重复），导出报销单与 A4 打印件时默认已为您自动拦截防重复报销。`;
+  } else if (reviews.length > 0) {
+    els.kpiAlertCard.classList.remove('danger-state');
+    els.kpiAlertSub.textContent = `${reviews.length} 张建议人工核对字段`;
+    els.duplicateBanner.classList.add('hidden');
+  } else {
+    els.kpiAlertCard.classList.remove('danger-state');
+    els.kpiAlertSub.textContent = all.length ? '全部发票校验通过' : '全部状态正常';
+    els.duplicateBanner.classList.add('hidden');
+  }
+
+  // Tabs & Action Bar visibility
+  const printableList = state.excludeDuplicates ? valid : all;
+  const pageCount = printableList.length ? Math.ceil(printableList.length / state.perPage) : 0;
+  els.tabLedgerCount.textContent = `${all.length}`;
+  els.tabPrintPages.textContent = `${pageCount} 页`;
+
+  const hasData = all.length > 0;
+  els.categorySection.classList.toggle('hidden', !hasData);
+  els.metaBar.classList.toggle('hidden', !hasData);
+  els.actionBar.classList.toggle('hidden', !hasData);
+  els.emptyState.classList.toggle('hidden', hasData);
+  els.tableWrap.classList.toggle('hidden', !hasData);
+  els.printEmptyState.classList.toggle('hidden', hasData);
+
+  els.actionSummary.textContent = `有效报销 ${valid.length} 张 · 合计 ${formatMoney(totalAmount)}${dups.length ? `（已自动排除 ${dups.length} 张重复票）` : ''}`;
+  els.btnExportPdfLabel.textContent = `导出 A4 ${state.perPage === 4 ? '四拼' : '双拼'}打印 PDF（${pageCount} 页）`;
+
+  renderCategoryBreakdown(valid, totalAmount);
+  renderLedgerTable();
+  renderPrintPreview(printableList);
+}
+
+function renderCategoryBreakdown(validList, totalAmount) {
+  if (validList.length === 0) {
+    els.categoryBar.innerHTML = '';
+    els.categoryLegend.innerHTML = '';
+    return;
+  }
+
+  const totals = new Map();
+  for (const inv of validList) {
+    totals.set(inv.category, (totals.get(inv.category) || 0) + (Number(inv.totalAmount) || 0));
+  }
+
+  const ordered = CATEGORIES.map((c) => ({
+    ...c,
+    amount: totals.get(c.id) || 0,
+  })).filter((c) => c.amount > 0);
+
+  els.categoryBar.innerHTML = ordered
+    .map((c) => {
+      const pct = totalAmount > 0 ? (c.amount / totalAmount) * 100 : 0;
+      return `<div class="stacked-seg" style="width:${pct.toFixed(2)}%;background:${c.color}" title="${c.id} ${formatMoney(c.amount)} (${pct.toFixed(1)}%)"></div>`;
+    })
+    .join('');
+
+  els.categoryLegend.innerHTML = ordered
+    .map((c) => {
+      const pct = totalAmount > 0 ? (c.amount / totalAmount) * 100 : 0;
+      return `
+        <div class="legend-item">
+          <span class="legend-dot" style="background:${c.color}"></span>
+          <span>${c.id}</span>
+          <span class="legend-amt tabular">${formatMoney(c.amount)}</span>
+          <span class="tabular">(${pct.toFixed(1)}%)</span>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderLedgerTable() {
+  const rows = getFilteredInvoices();
+  if (rows.length === 0 && state.invoices.length > 0) {
+    els.ledgerTbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:32px;color:#64748B;">没有匹配当前筛选条件的发票</td></tr>`;
+    return;
+  }
+
+  const catOptionsHtml = (selected) =>
+    CATEGORIES.map(
+      (c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>${c.id}</option>`
+    ).join('');
+
+  els.ledgerTbody.innerHTML = rows
+    .map((inv, idx) => {
+      const statusHtml = inv.isDuplicate
+        ? `<span class="status-badge status-duplicate" title="与第 ${inv.duplicateOf} 张发票号码重复">重复预警 #${inv.duplicateOf}</span>`
+        : inv.status === 'review'
+        ? `<span class="status-badge status-review">待核对</span>`
+        : `<span class="status-badge status-valid">有效</span>`;
+
+      return `
+        <tr class="${inv.isDuplicate ? 'row-duplicate' : ''}" data-id="${inv.id}">
+          <td class="col-idx">${idx + 1}</td>
+          <td>${statusHtml}</td>
+          <td>
+            <select class="cat-select" data-action="category" data-id="${inv.id}">
+              ${catOptionsHtml(inv.category)}
+            </select>
+          </td>
+          <td class="col-date">${escapeHtml(inv.date || '-')}</td>
+          <td class="col-no" title="${escapeHtml(inv.invoiceNo || '未识别')}">${escapeHtml(inv.invoiceNo || '待核对')}</td>
+          <td class="seller-cell">
+            <div class="seller-name" title="${escapeHtml(inv.seller)}">${escapeHtml(inv.seller)}</div>
+            <div class="item-sub" title="${escapeHtml(inv.itemName)}">${escapeHtml(inv.itemName)}</div>
+          </td>
+          <td class="col-num">${formatMoney(inv.amountExTax)}</td>
+          <td class="col-num">${formatMoney(inv.taxAmount)}</td>
+          <td class="col-num">
+            <input
+              type="number"
+              step="0.01"
+              class="inline-input total-strong"
+              data-action="totalAmount"
+              data-id="${inv.id}"
+              value="${Number(inv.totalAmount || 0).toFixed(2)}"
+              aria-label="编辑价税合计"
+            />
+          </td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="icon-btn" data-action="preview" data-id="${inv.id}" title="预览原票">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button type="button" class="icon-btn del" data-action="delete" data-id="${inv.id}" title="移除此条">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+function renderPrintPreview(printableList) {
+  if (printableList.length === 0) {
+    els.a4PreviewGrid.innerHTML = '';
+    return;
+  }
+
+  const per = state.perPage;
+  const pages = [];
+  for (let i = 0; i < printableList.length; i += per) {
+    pages.push(printableList.slice(i, i + per));
+  }
+
+  els.a4PreviewGrid.innerHTML = pages
+    .map((chunk, pIdx) => {
+      const slotsHtml = Array.from({ length: per })
+        .map((_, sIdx) => {
+          const inv = chunk[sIdx];
+          if (!inv) return `<div class="a4-slot"></div>`;
+          if (inv.previewDataUrl) {
+            return `<div class="a4-slot" title="${escapeHtml(inv.seller)} ${formatMoney(inv.totalAmount)}"><img src="${inv.previewDataUrl}" alt="${escapeHtml(inv.fileName)}" /></div>`;
+          }
+          return `<div class="a4-slot" style="font-size:11px;color:#64748B;padding:12px;text-align:center;">${escapeHtml(inv.seller)}<br/>${formatMoney(inv.totalAmount)}</div>`;
+        })
+        .join('');
+
+      const cutLines = state.showCutLine
+        ? `<div class="a4-cut-h"></div>${per === 4 ? '<div class="a4-cut-v"></div>' : ''}`
+        : '';
+
+      return `
+        <div class="a4-sheet-wrap">
+          <div class="a4-sheet layout-${per}">
+            ${slotsHtml}
+            ${cutLines}
+          </div>
+          <div class="a4-page-label tabular">第 ${pIdx + 1} / ${pages.length} 页（含 ${chunk.length} 张发票）</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  const isLedger = tab === 'ledger';
+  els.tabLedger.classList.toggle('active', isLedger);
+  els.tabPrint.classList.toggle('active', !isLedger);
+  els.tabLedger.setAttribute('aria-selected', String(isLedger));
+  els.tabPrint.setAttribute('aria-selected', String(!isLedger));
+  els.viewLedger.classList.toggle('hidden', !isLedger);
+  els.viewPrint.classList.toggle('hidden', isLedger);
+  els.ledgerControls.classList.toggle('hidden', !isLedger);
+  els.printControls.classList.toggle('hidden', isLedger);
+}
+
+// Initialize category filter dropdown
+function initCategoryFilter() {
+  els.filterCategory.innerHTML =
+    `<option value="all">全部分类</option>` +
+    CATEGORIES.map((c) => `<option value="${c.id}">${c.id}</option>`).join('');
+}
+
+// Event Bindings
+function bindEvents() {
+  els.btnSelectFiles.addEventListener('click', (e) => {
+    e.stopPropagation();
+    els.fileInput.click();
+  });
+
+  els.dropZone.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    els.fileInput.click();
+  });
+
+  els.fileInput.addEventListener('change', (e) => {
+    if (e.target.files?.length) {
+      handlePdfFiles(e.target.files);
+      e.target.value = '';
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach((evt) => {
+    els.dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      els.dropZone.classList.add('drag-over');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach((evt) => {
+    els.dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      els.dropZone.classList.remove('drag-over');
+    });
+  });
+
+  els.dropZone.addEventListener('drop', (e) => {
+    if (e.dataTransfer?.files?.length) {
+      handlePdfFiles(e.dataTransfer.files);
+    }
+  });
+
+  const loadDemo = (e) => {
+    if (e) e.stopPropagation();
+    setInvoices(buildDemoInvoices());
+    showToast('已载入 8 张真实样例发票（自动捕获 1 张滴滴重复发票预警！）');
+  };
+  els.btnLoadDemo.addEventListener('click', loadDemo);
+  els.btnEmptyDemo.addEventListener('click', loadDemo);
+
+  els.btnRemoveDuplicates.addEventListener('click', () => {
+    const before = state.invoices.length;
+    const cleaned = state.invoices.filter((i) => !i.isDuplicate);
+    setInvoices(cleaned);
+    showToast(`已一键清除 ${before - cleaned.length} 张重复发票`);
+  });
+
+  els.tabLedger.addEventListener('click', () => switchTab('ledger'));
+  els.tabPrint.addEventListener('click', () => switchTab('print'));
+
+  els.searchInput.addEventListener('input', (e) => {
+    state.searchQuery = e.target.value;
+    renderLedgerTable();
+  });
+
+  els.filterStatus.addEventListener('change', (e) => {
+    state.filterStatus = e.target.value;
+    renderLedgerTable();
+  });
+
+  els.filterCategory.addEventListener('change', (e) => {
+    state.filterCategory = e.target.value;
+    renderLedgerTable();
+  });
+
+  document.querySelectorAll('th.sortable').forEach((th) => {
+    th.addEventListener('click', () => {
+      const field = th.dataset.sort;
+      if (state.sortField === field) {
+        state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        state.sortField = field;
+        state.sortDir = 'desc';
+      }
+      renderLedgerTable();
+    });
+  });
+
+  // Table delegated interactions (category change, inline total edit, preview, delete)
+  els.ledgerTbody.addEventListener('change', (e) => {
+    const target = e.target;
+    const id = target.dataset.id;
+    const action = target.dataset.action;
+    if (!id || !action) return;
+
+    const updated = state.invoices.map((inv) => {
+      if (inv.id !== id) return inv;
+      if (action === 'category') return { ...inv, category: target.value };
+      if (action === 'totalAmount') {
+        const newTotal = normalizeAmount(target.value);
+        const newExTax = Math.max(0, Math.round((newTotal - inv.taxAmount) * 100) / 100);
+        return { ...inv, totalAmount: newTotal, amountExTax: newExTax };
+      }
+      return inv;
+    });
+    setInvoices(updated);
+  });
+
+  els.ledgerTbody.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    const inv = state.invoices.find((i) => i.id === id);
+    if (!inv) return;
+
+    if (action === 'delete') {
+      setInvoices(state.invoices.filter((i) => i.id !== id));
+      showToast('已移除该条发票');
+    } else if (action === 'preview') {
+      if (!inv.previewDataUrl) {
+        showToast('该发票暂无可视化预览');
+        return;
+      }
+      els.previewModalTitle.textContent = inv.seller;
+      els.previewModalSub.textContent = `${inv.invoiceType} · 号码：${inv.invoiceNo || '待核对'} · 价税合计：${formatMoney(inv.totalAmount)}`;
+      els.previewModalImg.src = inv.previewDataUrl;
+      els.previewModal.classList.remove('hidden');
+    }
+  });
+
+  // Print controls
+  els.btnLayout2Up.addEventListener('click', () => {
+    state.perPage = 2;
+    els.btnLayout2Up.classList.add('active');
+    els.btnLayout4Up.classList.remove('active');
+    renderAll();
+  });
+
+  els.btnLayout4Up.addEventListener('click', () => {
+    state.perPage = 4;
+    els.btnLayout4Up.classList.add('active');
+    els.btnLayout2Up.classList.remove('active');
+    renderAll();
+  });
+
+  els.chkCutLine.addEventListener('change', (e) => {
+    state.showCutLine = e.target.checked;
+    renderAll();
+  });
+
+  els.chkExcludeDup.addEventListener('change', (e) => {
+    state.excludeDuplicates = e.target.checked;
+    renderAll();
+  });
+
+  // Export Actions
+  els.btnClearAll.addEventListener('click', () => {
+    setInvoices([]);
+    showToast('已清空当前工作台');
+  });
+
+  els.btnExportExcel.addEventListener('click', () => {
+    try {
+      exportReimbursementExcel(state.invoices, {
+        reportTitle: els.inputReportTitle.value.trim() || '费用报销电子发票汇总表',
+        applicant: els.inputApplicant.value.trim(),
+        department: els.inputDepartment.value.trim(),
+        excludeDuplicates: state.excludeDuplicates,
+        isPro: state.isPro,
+      });
+      showToast('财务三表 Excel 已导出（含明细台账 + 分类汇总 + 查重核查）');
+    } catch (err) {
+      showToast(`导出 Excel 失败：${err.message}`);
+    }
+  });
+
+  els.btnExportPdf.addEventListener('click', async () => {
+    els.btnExportPdf.disabled = true;
+    const oldLabel = els.btnExportPdfLabel.textContent;
+    els.btnExportPdfLabel.textContent = '正在本地合成 A4 PDF...';
+    try {
+      await exportA4ImposedPdf(state.invoices, {
+        perPage: state.perPage,
+        showCutLine: state.showCutLine,
+        excludeDuplicates: state.excludeDuplicates,
+      });
+      showToast(`已生成并下载 A4 ${state.perPage === 4 ? '四拼' : '双拼'}打印版 PDF`);
+    } catch (err) {
+      showToast(`导出 PDF 失败：${err.message}`);
+    } finally {
+      els.btnExportPdf.disabled = false;
+      els.btnExportPdfLabel.textContent = oldLabel;
+    }
+  });
+
+  // Pro Modal & Activation
+  [els.btnOpenProTop, els.btnOpenProCard, els.btnOpenProFooter].forEach((b) =>
+    b.addEventListener('click', () => openProModal())
+  );
+  els.btnCloseProModal.addEventListener('click', closeProModal);
+  els.proModal.addEventListener('click', (e) => {
+    if (e.target === els.proModal) closeProModal();
+  });
+
+  els.btnActivateKey.addEventListener('click', () => {
+    const key = els.inputLicenseKey.value.trim();
+    if (saveLicenseKey(key)) {
+      state.isPro = true;
+      updatePlanUI();
+      els.activateMsg.textContent = '激活成功！已永久解锁无限批量处理与完整财务表头功能。';
+      els.activateMsg.className = 'activate-msg ok';
+      showToast('票汇 Pro 永久版已激活！');
+      setTimeout(closeProModal, 1100);
+    } else {
+      els.activateMsg.textContent = '激活码格式有误或校验未通过，请核对大小写后重试（格式如 PHPRO-XXXX-XXXX-XXXX）。';
+      els.activateMsg.className = 'activate-msg err';
+    }
+  });
+
+  // Preview modal close
+  els.btnClosePreview.addEventListener('click', () => els.previewModal.classList.add('hidden'));
+  els.previewModal.addEventListener('click', (e) => {
+    if (e.target === els.previewModal) els.previewModal.classList.add('hidden');
+  });
+
+  // Copy studio contact email
+  els.btnCopyEmail.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('zid.liu11@gmail.com');
+      showToast('已复制联系邮箱：zid.liu11@gmail.com');
+    } catch {
+      showToast('联系邮箱：zid.liu11@gmail.com');
+    }
+  });
+}
+
+initCategoryFilter();
+updatePlanUI();
+bindEvents();
+renderAll();
