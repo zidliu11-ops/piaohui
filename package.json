@@ -1,0 +1,22 @@
+{
+  "name": "invoiceflow",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "票汇 Pro — 纯本地电子发票批量汇总 Excel 与 A4 双拼打印工作台",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test": "node tests/parser.test.mjs"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2",
+    "lucide": "^1.16.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.5.207",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "vite": "^8.0.5"
+  }
+}
