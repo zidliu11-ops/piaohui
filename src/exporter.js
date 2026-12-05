@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import JSZip from 'jszip';
 import { PDFDocument, rgb } from 'pdf-lib';
 
 /**
@@ -159,6 +160,122 @@ function dataUrlToUint8Array(dataUrl) {
   return bytes;
 }
 
+function isJpegBytes(bytes) {
+  return bytes && bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8;
+}
+
+function isPngBytes(bytes) {
+  return (
+    bytes &&
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  );
+}
+
+async function embedRasterImage(outPdf, bytes, mimeHint = '') {
+  const hint = String(mimeHint || '').toLowerCase();
+  if (isJpegBytes(bytes) || hint.includes('jpeg') || hint.includes('jpg')) {
+    return outPdf.embedJpg(bytes);
+  }
+  if (isPngBytes(bytes) || hint.includes('png')) {
+    return outPdf.embedPng(bytes);
+  }
+  try {
+    return await outPdf.embedPng(bytes);
+  } catch {
+    return outPdf.embedJpg(bytes);
+  }
+}
+
+function sanitizeFilenameSegment(str, maxLen = 24, fallback = '未知销售方') {
+  const cleaned = String(str || '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, '')
+    .replace(/\s+/g, '')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+/**
+ * Build deterministic reimbursement-friendly filename:
+ * YYYY-MM-DD_<safeSeller>_<amount>_<shortNo>.<ext>
+ * Safely deduplicates colliding names by appending _2, _3, ...
+ */
+export function buildRenamedInvoiceFilename(inv, usedNames = new Set()) {
+  const datePart = /^\d{4}-\d{2}-\d{2}$/.test(inv.date || '') ? inv.date : '0000-00-00';
+  const safeSeller = sanitizeFilenameSegment(inv.seller, 24, '未知销售方');
+  const amountPart = (Number(inv.totalAmount) || 0).toFixed(2);
+  const rawNo = String(inv.invoiceNo || '').replace(/[^0-9A-Za-z]/g, '');
+  const shortNo = rawNo ? (rawNo.length > 8 ? rawNo.slice(-8) : rawNo) : 'NOID';
+
+  const origName = inv.fileName || inv.rawFile?.name || '';
+  const extMatch = origName.match(/\.([a-zA-Z0-9]{2,5})$/);
+  let ext = extMatch ? extMatch[1].toLowerCase() : '';
+  if (!ext) {
+    const mime = (inv.imageMime || inv.rawFile?.type || '').toLowerCase();
+    if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
+    else if (mime.includes('png')) ext = 'png';
+    else if (mime.includes('xml')) ext = 'xml';
+    else ext = 'pdf';
+  }
+
+  const base = `${datePart}_${safeSeller}_${amountPart}_${shortNo}`;
+  let candidate = `${base}.${ext}`;
+  let seq = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = `${base}_${seq}.${ext}`;
+    seq += 1;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+
+/**
+ * Package uploaded real invoice files cleanly renamed into a browser-downloaded .zip archive.
+ */
+export async function exportRenamedZip(invoices, options = {}) {
+  const { excludeDuplicates = true } = options;
+  const list = excludeDuplicates ? invoices.filter((i) => !i.isDuplicate) : invoices;
+  const realFiles = list.filter(
+    (i) =>
+      i.rawFile ||
+      i.arrayBuffer ||
+      (i.pdfBytes && i.pdfBytes.length > 0) ||
+      (i.imageBytes && i.imageBytes.length > 0)
+  );
+
+  if (realFiles.length === 0) {
+    throw new Error('当前列表暂无真实发票原件（样例数据无原文件），请先拖入真实 PDF / OFD / XML / 图片收据');
+  }
+
+  const zip = new JSZip();
+  const usedNames = new Set();
+  const fileNames = [];
+
+  for (const inv of realFiles) {
+    const renamed = buildRenamedInvoiceFilename(inv, usedNames);
+    const payload = inv.rawFile || inv.arrayBuffer || inv.pdfBytes || inv.imageBytes;
+    zip.file(renamed, payload);
+    fileNames.push(renamed);
+  }
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  a.href = url;
+  a.download = `发票规范重命名打包_${stamp}_${fileNames.length}张.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+  return { count: fileNames.length, fileNames };
+}
+
 /**
  * Export print-ready A4 2-up or 4-up imposed PDF (.pdf)
  * Real PDF bytes are embedded vector-natively via pdf-lib; demo invoices embed their crisp PNG render.
@@ -225,15 +342,31 @@ export async function exportA4ImposedPdf(invoices, options = {}) {
         }
       }
 
+      if (inv.imageBytes && inv.imageBytes.length > 0) {
+        try {
+          const rasterImg = await embedRasterImage(outPdf, inv.imageBytes, inv.imageMime);
+          const scale = Math.min(slot.w / rasterImg.width, slot.h / rasterImg.height);
+          const drawW = rasterImg.width * scale;
+          const drawH = rasterImg.height * scale;
+          const drawX = slot.x + (slot.w - drawW) / 2;
+          const drawY = slot.y + (slot.h - drawH) / 2;
+          page.drawImage(rasterImg, { x: drawX, y: drawY, width: drawW, height: drawH });
+          continue;
+        } catch {
+          // Fall back to previewDataUrl if direct image embed fails
+        }
+      }
+
       if (inv.previewDataUrl) {
-        const pngBytes = dataUrlToUint8Array(inv.previewDataUrl);
-        const pngImage = await outPdf.embedPng(pngBytes);
-        const scale = Math.min(slot.w / pngImage.width, slot.h / pngImage.height);
-        const drawW = pngImage.width * scale;
-        const drawH = pngImage.height * scale;
+        const mimeHeader = inv.previewDataUrl.slice(0, 48);
+        const imgBytes = dataUrlToUint8Array(inv.previewDataUrl);
+        const rasterImg = await embedRasterImage(outPdf, imgBytes, mimeHeader);
+        const scale = Math.min(slot.w / rasterImg.width, slot.h / rasterImg.height);
+        const drawW = rasterImg.width * scale;
+        const drawH = rasterImg.height * scale;
         const drawX = slot.x + (slot.w - drawW) / 2;
         const drawY = slot.y + (slot.h - drawH) / 2;
-        page.drawImage(pngImage, { x: drawX, y: drawY, width: drawW, height: drawH });
+        page.drawImage(rasterImg, { x: drawX, y: drawY, width: drawW, height: drawH });
       }
     }
 
