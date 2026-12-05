@@ -2,7 +2,8 @@
 // Format: PHPRO-AAAA-BBBB-CCCC where CCCC is derived checksum of AAAA+BBBB+SALT
 
 const STORAGE_KEY = 'piaohui_pro_license_v1';
-const FREE_REAL_LIMIT = 5;
+const URGENT_PASS_KEY = 'piaohui_urgent_pass_until';
+export const FREE_REAL_LIMIT = 3;
 const SALT = 'PH2026-LOCAL-INVOICE-FLOW';
 
 function fnv1aHash(str) {
@@ -28,13 +29,48 @@ export function verifyLicenseKey(rawKey) {
   return computeChecksum(partA, partB) === check;
 }
 
-export function isProUnlocked() {
+function hasPermanentLicense() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     return verifyLicenseKey(saved);
   } catch {
     return false;
   }
+}
+
+export function activateUrgentPass(days = 7) {
+  const safeDays = Number.isFinite(Number(days)) && Number(days) > 0 ? Number(days) : 7;
+  const until = Date.now() + Math.round(safeDays * 24 * 60 * 60 * 1000);
+  try {
+    localStorage.setItem(URGENT_PASS_KEY, String(until));
+  } catch {
+    // ignore storage errors in private mode
+  }
+  return until;
+}
+
+export function getUrgentPassUntil() {
+  try {
+    const raw = localStorage.getItem(URGENT_PASS_KEY);
+    const ts = Number(raw);
+    return Number.isFinite(ts) ? ts : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function isUrgentPassActive() {
+  return getUrgentPassUntil() > Date.now();
+}
+
+export function getPlanMode() {
+  if (hasPermanentLicense()) return 'pro_permanent';
+  if (isUrgentPassActive()) return 'pro_urgent';
+  return 'free';
+}
+
+export function isProUnlocked() {
+  return getPlanMode() !== 'free';
 }
 
 export function saveLicenseKey(rawKey) {
