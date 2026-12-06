@@ -1,4 +1,4 @@
-truename: Build, Test & Deploy Piaohui Pro to GitHub Pages
+name: Build, Test & Deploy Piaohui Pro to GitHub Pages
 
 on:
   push:
