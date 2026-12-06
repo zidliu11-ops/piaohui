@@ -1,4 +1,4 @@
-name: Build, Test & Deploy Piaohui Pro to GitHub Pages
+truename: Build, Test & Deploy Piaohui Pro to GitHub Pages
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-and-deploy:
